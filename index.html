@@ -7,78 +7,28 @@
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #090b10;
-      color: #f3f5f8;
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #090b10; color: #f3f5f8;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
     }
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
+    canvas { display: block; width: 100vw; height: 100vh; }
     .panel {
-      position: fixed;
-      left: 50%;
-      bottom: 14px;
-      transform: translateX(-50%);
-      width: min(94vw, 560px);
-      background: rgba(16, 19, 27, 0.88);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 16px;
-      padding: 12px 14px;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
-      z-index: 10;
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+      width: min(94vw, 560px); background: rgba(16, 19, 27, 0.9);
+      backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px; padding: 12px 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55); z-index: 10;
     }
-    .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-    }
-    .temp-badge {
-      font-weight: 800;
-      font-size: 15px;
-      letter-spacing: 0.4px;
-    }
-    .controls {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+    .temp-badge { font-weight: 800; font-size: 15px; letter-spacing: 0.4px; }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     button, select {
-      background: #1e2433;
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 10px;
-      padding: 7px 11px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      background: #1e2433; color: #fff; border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px; padding: 7px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    button.primary {
-      background: #ff5a1f;
-      border-color: #ff7c4d;
-      color: #0b0d12;
-    }
-    input[type="range"] {
-      width: 100%;
-      accent-color: #ff5a1f;
-      cursor: pointer;
-    }
-    .timer-text {
-      font-size: 13px;
-      color: #ffb454;
-      font-weight: 700;
-    }
+    button.primary { background: #ff5a1f; border-color: #ff7c4d; color: #0b0d12; }
+    input[type="range"] { width: 100%; accent-color: #ff5a1f; cursor: pointer; }
+    .timer-text { font-size: 13px; color: #ffb454; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -127,133 +77,292 @@
     window.addEventListener("resize", resize);
     resize();
 
-    // Procedural Web Audio API sound engine
-    let audioCtx = null;
-    let muted = false;
-    let lastBeep = 0;
-    let lastSizzle = 0;
-
+    let audioCtx = null, muted = false, lastBeep = 0, lastSizzle = 0;
     function ensureAudio() {
       if (muted) return null;
       if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        audioCtx = new AudioContext();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
       return audioCtx;
     }
 
     function playBeep(freq = 1200, dur = 0.08, vol = 0.08) {
-      const ac = ensureAudio();
-      if (!ac) return;
+      const ac = ensureAudio(); if (!ac) return;
       const now = ac.currentTime;
-      const osc = ac.createOscillator();
-      const gain = ac.createGain();
-      osc.type = "square";
-      osc.frequency.setValueAtTime(freq, now);
+      const osc = ac.createOscillator(), gain = ac.createGain();
+      osc.type = "square"; osc.frequency.setValueAtTime(freq, now);
       gain.gain.setValueAtTime(vol, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       osc.connect(gain).connect(ac.destination);
-      osc.start(now);
-      osc.stop(now + dur);
+      osc.start(now); osc.stop(now + dur);
     }
 
     function playSizzle(intensity = 0.5) {
-      const ac = ensureAudio();
-      if (!ac) return;
+      const ac = ensureAudio(); if (!ac) return;
       const len = Math.floor(ac.sampleRate * 0.07);
       const buf = ac.createBuffer(1, len, ac.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * intensity;
-      const src = ac.createBufferSource();
-      src.buffer = buf;
-      const filter = ac.createBiquadFilter();
-      filter.type = "highpass";
-      filter.frequency.value = 2400;
-      const gain = ac.createGain();
-      gain.gain.value = 0.07 * intensity;
-      src.connect(filter).connect(gain).connect(ac.destination);
-      src.start();
+      const src = ac.createBufferSource(); src.buffer = buf;
+      const filter = ac.createBiquadFilter(); filter.type = "highpass"; filter.frequency.value = 2400;
+      const gain = ac.createGain(); gain.gain.value = 0.07 * intensity;
+      src.connect(filter).connect(gain).connect(ac.destination); src.start();
     }
 
     function playExplosion() {
-      const ac = ensureAudio();
-      if (!ac) return;
+      const ac = ensureAudio(); if (!ac) return;
       const now = ac.currentTime;
-      // Low boom
       const len = ac.sampleRate * 0.9;
       const buf = ac.createBuffer(1, len, ac.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) {
-        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.28));
-      }
-      const noise = ac.createBufferSource();
-      noise.buffer = buf;
-      const lp = ac.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(650, now);
-      lp.frequency.exponentialRampToValueAtTime(65, now + 0.85);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.45, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
-      noise.connect(lp).connect(g).connect(ac.destination);
-      noise.start(now);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.28));
+      const noise = ac.createBufferSource(); noise.buffer = buf;
+      const lp = ac.createBiquadFilter(); lp.type = "lowpass";
+      lp.frequency.setValueAtTime(650, now); lp.frequency.exponentialRampToValueAtTime(65, now + 0.85);
+      const g = ac.createGain(); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      noise.connect(lp).connect(g).connect(ac.destination); noise.start(now);
 
-      // Cartoon pop
-      const osc = ac.createOscillator();
-      const og = ac.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(190, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
-      og.gain.setValueAtTime(0.25, now);
-      og.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-      osc.connect(og).connect(ac.destination);
-      osc.start(now);
-      osc.stop(now + 0.35);
+      const osc = ac.createOscillator(), og = ac.createGain();
+      osc.type = "triangle"; osc.frequency.setValueAtTime(190, now); osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+      og.gain.setValueAtTime(0.25, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(og).connect(ac.destination); osc.start(now); osc.stop(now + 0.35);
     }
 
     function playBounce(speed) {
-      const ac = ensureAudio();
-      if (!ac) return;
+      const ac = ensureAudio(); if (!ac) return;
       const now = ac.currentTime;
-      const osc = ac.createOscillator();
-      const gain = ac.createGain();
+      const osc = ac.createOscillator(), gain = ac.createGain();
       const norm = Math.min(1, speed / 900);
       osc.type = Math.random() > 0.5 ? "sine" : "triangle";
       osc.frequency.setValueAtTime(160 + Math.random() * 260, now);
       osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
       gain.gain.setValueAtTime(0.03 + norm * 0.09, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
-      osc.connect(gain).connect(ac.destination);
-      osc.start(now);
-      osc.stop(now + 0.14);
+      osc.connect(gain).connect(ac.destination); osc.start(now); osc.stop(now + 0.14);
     }
 
-    // State
-    let temp = 20;
-    let exploded = false;
-    let timerRunning = false;
-    let timerRemaining = 0;
-    let timerTotal = 10;
-    let shockwave = 0;
-    let flashAlpha = 0;
-    let parts = [];
-    let sparks = [];
+    function roundRect(c, x, y, w, h, r) {
+      r = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    let temp = 20, exploded = false, timerRunning = false, timerRemaining = 0, timerTotal = 10;
+    let shockwave = 0, flashAlpha = 0, parts = [], sparks = [];
 
     function phoneRect() {
-      const pw = Math.min(250, W * 0.62);
+      const panelH = document.querySelector(".panel").offsetHeight || 135;
+      const maxH = Math.max(220, H - panelH - 44);
+      const pw = Math.min(230, W * 0.58, maxH / 2.12);
       const ph = pw * 2.12;
       const px = (W - pw) / 2;
-      const py = Math.max(26, (H - 125 - ph) / 2);
-      return { px, py, pw, ph };
+      const py = Math.max(16, (H - panelH - ph) / 2);
+      return { px, py, pw, ph, floorY: H - panelH - 12 };
     }
 
     function createParts() {
       const { px, py, pw, ph } = phoneRect();
-      const cx = px + pw / 2;
-      const cy = py + ph / 2;
+      const cx = px + pw / 2, cy = py + ph / 2;
       const defs = [
-        { type: "lid", w: pw, h: ph, color: "#151820", x: cx, y: cy, r: 0.45 },
-        { type: "battery", w: pw * 0.68, h: ph * 0.42, color: "#2b3242", x: cx, y: cy + 30, r: 0.35 },
-        { type: "camera", w: pw * 0.58, h: 66, color: "#0d0f14", x: cx, y: py + 65, r: 0.25 },
-        { type: "chip", w: 
+        { type: "lid", w: pw, h: ph, color: "#151820", x: cx, y: cy },
+        { type: "battery", w: pw * 0.68, h: ph * 0.42, color: "#2b3242", x: cx, y: cy + 30 },
+        { type: "camera", w: pw * 0.58, h: 66, color: "#0d0f14", x: cx, y: py + 65 },
+        { type: "chip", w: 46, h: 46, color: "#1f2937", x: cx - 25, y: cy - 20 },
+        { type: "chip", w: 34, h: 34, color: "#374151", x: cx + 32, y: cy - 35 },
+        { type: "cog", w: 34, h: 34, color: "#d97706", x: cx - 35, y: cy + 25 },
+        { type: "cog", w: 26, h: 26, color: "#9ca3af", x: cx + 28, y: cy + 40 }
+      ];
+      parts = defs.map(d => {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 340 + Math.random() * 540;
+        return {
+          ...d, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 360,
+          rot: (Math.random() - 0.5) * 0.6, vrot: (Math.random() - 0.5) * 14,
+          squashX: 1, squashY: 1
+        };
+      });
+    }
+
+    function triggerExplosion() {
+      if (exploded) return;
+      exploded = true; timerRunning = false; temp = 120; tempSlider.value = 120;
+      shockwave = 10; flashAlpha = 0.92; createParts(); playExplosion();
+      const { px, py, pw, ph } = phoneRect();
+      for (let i = 0; i < 65; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 140 + Math.random() * 680;
+        sparks.push({
+          x: px + pw / 2, y: py + ph / 2,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120,
+          life: 0.6 + Math.random() * 0.7, maxLife: 1.3,
+          color: Math.random() > 0.4 ? "#ff9e2c" : "#ff3b1f"
+        });
+      }
+    }
+
+    function resetAll() {
+      exploded = false; timerRunning = false; timerRemaining = 0;
+      shockwave = 0; flashAlpha = 0; parts = []; sparks = [];
+      temp = 20; tempSlider.value = 20; timerLabel.textContent = "Timer: Ready";
+    }
+
+    startTimerBtn.addEventListener("click", () => {
+      ensureAudio(); exploded = false; parts = []; sparks = [];
+      timerTotal = Number(timerSelect.value); timerRemaining = timerTotal; timerRunning = true;
+      playBeep(920, 0.09, 0.07);
+    });
+    tempSlider.addEventListener("input", () => {
+      ensureAudio(); timerRunning = false; timerRemaining = 0; timerLabel.textContent = "Timer: Manual";
+      temp = Number(tempSlider.value);
+      if (temp >= 120) triggerExplosion();
+    });
+    muteBtn.addEventListener("click", () => {
+      muted = !muted; muteBtn.textContent = muted ? "Sound: OFF" : "Sound: ON";
+    });
+    resetBtn.addEventListener("click", resetAll);
+
+    function drawPhoneBack(px, py, pw, ph, heat, shakeX, shakeY) {
+      ctx.save();
+      ctx.translate(px + shakeX, py + shakeY);
+
+      ctx.fillStyle = "#12151d";
+      roundRect(ctx, 0, 0, pw, ph, 32);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = heat > 0.5 ? `rgba(255, 90, 31, ${0.4 + heat * 0.6})` : "#394257";
+      ctx.stroke();
+
+      if (heat > 0.02) {
+        const cx = pw * 0.52, cy = ph * 0.42, r = pw * (0.28 + heat * 0.45);
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        grad.addColorStop(0, `rgba(255, 235, 140, ${heat * 0.95})`);
+        grad.addColorStop(0.35, `rgba(255, 95, 15, ${heat * 0.85})`);
+        grad.addColorStop(0.75, `rgba(210, 20, 10, ${heat * 0.5})`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = grad;
+        roundRect(ctx, 4, 4, pw - 8, ph - 8, 29);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#0b0d12";
+      roundRect(ctx, 18, 20, pw - 36, 74, 22);
+      ctx.fill();
+      ctx.strokeStyle = "#485268"; ctx.lineWidth = 1.5; ctx.stroke();
+
+      [48, 96].forEach(lx => {
+        ctx.beginPath(); ctx.arc(lx, 57, 20, 0, Math.PI * 2);
+        ctx.fillStyle = "#181d28"; ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = "#5b6478"; ctx.stroke();
+        ctx.beginPath(); ctx.arc(lx - 4, 53, 6, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(120, 200, 255, 0.35)"; ctx.fill();
+      });
+
+      ctx.fillStyle = "#f7e3a1";
+      roundRect(ctx, pw - 62, 34, 22, 46, 8);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(pw / 2, ph * 0.78);
+      ctx.fillStyle = "rgba(255,255,255,0.82)";
+      ctx.font = "800 22px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("POCO", 0, 0);
+      ctx.font = "600 10px system-ui, sans-serif";
+      ctx.fillStyle = "rgba(255,255,255,0.5)";
+      ctx.fillText("X7 PRO", 0, 16);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function frame(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (timerRunning && !exploded) {
+        timerRemaining = Math.max(0, timerRemaining - dt);
+        const progress = 1 - timerRemaining / timerTotal;
+        temp = 20 + progress * 100;
+        tempSlider.value = temp.toFixed(1);
+        timerLabel.textContent = `Timer: ${timerRemaining.toFixed(1)}s`;
+        const beepInterval = Math.max(0.12, 0.85 - progress * 0.72);
+        if (now - lastBeep > beepInterval * 1000) { lastBeep = now; playBeep(900 + progress * 900, 0.06, 0.07); }
+        if (timerRemaining <= 0) triggerExplosion();
+      }
+
+      const heat = Math.max(0, Math.min(1, (temp - 20) / 100));
+      tempLabel.textContent = `CPU: ${Math.round(temp)}°C`;
+      tempLabel.style.color = temp > 95 ? "#ff4d4d" : temp > 70 ? "#ffb454" : "#f3f5f8";
+
+      if (temp > 75 && !exploded && now - lastSizzle > (180 - heat * 110)) { lastSizzle = now; playSizzle(heat); }
+
+      ctx.fillStyle = "#090b10";
+      ctx.fillRect(0, 0, W, H);
+
+      const { px, py, pw, ph, floorY } = phoneRect();
+
+      if (!exploded) {
+        const shakeMag = temp > 80 ? ((temp - 80) / 40) * 9 : 0;
+        drawPhoneBack(px, py, pw, ph, heat, (Math.random() - 0.5) * shakeMag * 2, (Math.random() - 0.5) * shakeMag * 2);
+      } else {
+        if (shockwave > 0) {
+          shockwave += dt * 950;
+          ctx.beginPath(); ctx.arc(px + pw / 2, py + ph / 2, shockwave, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 165, 50, ${Math.max(0, 1 - shockwave / 700)})`;
+          ctx.lineWidth = 8; ctx.stroke();
+        }
+
+        parts.forEach(p => {
+          p.vy += 1250 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vrot * dt;
+          p.squashX += (1 - p.squashX) * 10 * dt; p.squashY += (1 - p.squashY) * 10 * dt;
+
+          const hw = p.w * 0.45, hh = p.h * 0.45, speed = Math.hypot(p.vx, p.vy);
+          if (p.x - hw < 6) { p.x = 6 + hw; p.vx = Math.abs(p.vx) * 0.78; p.squashX = 1.25; p.squashY = 0.78; if (speed > 180) playBounce(speed); }
+          if (p.x + hw > W - 6) { p.x = W - 6 - hw; p.vx = -Math.abs(p.vx) * 0.78; p.squashX = 1.25; p.squashY = 0.78; if (speed > 180) playBounce(speed); }
+          if (p.y - hh < 6) { p.y = 6 + hh; p.vy = Math.abs(p.vy) * 0.75; p.squashX = 1.2; p.squashY = 0.8; if (speed > 180) playBounce(speed); }
+          if (p.y + hh > floorY) {
+            p.y = floorY - hh; p.vy = -Math.abs(p.vy) * 0.74; p.vx *= 0.92; p.vrot *= 0.9;
+            p.squashX = 1.3; p.squashY = 0.72; if (speed > 160) playBounce(speed);
+          }
+
+          ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.squashX, p.squashY);
+          ctx.fillStyle = p.color; ctx.strokeStyle = "rgba(255,255,255,0.22)"; ctx.lineWidth = 2;
+          if (p.type === "cog") { ctx.beginPath(); ctx.arc(0, 0, p.w * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+          else { roundRect(ctx, -p.w / 2, -p.h / 2, p.w, p.h, 10); ctx.fill(); ctx.stroke(); }
+          ctx.restore();
+        });
+
+        if (flashAlpha > 0.15) {
+          ctx.save(); ctx.translate(px + pw / 2, py + ph / 2);
+          ctx.font = "900 54px system-ui, sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#ffe047"; ctx.strokeStyle = "#d91e18"; ctx.lineWidth = 7;
+          ctx.strokeText("BOOM!", 0, 0); ctx.fillText("BOOM!", 0, 0); ctx.restore();
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.vy += 650 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+        if (s.life <= 0) { sparks.splice(i, 1); continue; }
+        ctx.fillStyle = s.color; ctx.globalAlpha = Math.max(0, s.life / s.maxLife);
+        ctx.fillRect(s.x - 3, s.y - 3, 6, 6); ctx.globalAlpha = 1;
+      }
+
+      if (flashAlpha > 0) {
+        ctx.fillStyle = `rgba(255, 190, 90, ${flashAlpha})`; ctx.fillRect(0, 0, W, H);
+        flashAlpha = Math.max(0, flashAlpha - dt * 2.4);
+      }
+
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
