@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>POCO X7 Pro Thermal Bomb</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090b10;
+      color: #f3f5f8;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    .panel {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      width: min(94vw, 560px);
+      background: rgba(16, 19, 27, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+      z-index: 10;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .temp-badge {
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button, select {
+      background: #1e2433;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #ff5a1f;
+      border-color: #ff7c4d;
+      color: #0b0d12;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #ff5a1f;
+      cursor: pointer;
+    }
+    .timer-text {
+      font-size: 13px;
+      color: #ffb454;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="panel">
+    <div class="row">
+      <div class="temp-badge" id="tempLabel">CPU: 20°C</div>
+      <div class="timer-text" id="timerLabel">Timer: Ready</div>
+      <div class="controls">
+        <select id="timerSelect" aria-label="Timer seconds">
+          <option value="5">5s Timer</option>
+          <option value="10" selected>10s Timer</option>
+          <option value="15">15s Timer</option>
+          <option value="30">30s Timer</option>
+        </select>
+        <button class="primary" id="startTimerBtn">Start Timer</button>
+        <button id="muteBtn">Sound: ON</button>
+        <button id="resetBtn">Reset</button>
+      </div>
+    </div>
+    <input id="tempSlider" type="range" min="20" max="120" value="20" step="0.5" />
+  </div>
+
+  <script>
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    const tempSlider = document.getElementById("tempSlider");
+    const tempLabel = document.getElementById("tempLabel");
+    const timerLabel = document.getElementById("timerLabel");
+    const timerSelect = document.getElementById("timerSelect");
+    const startTimerBtn = document.getElementById("startTimerBtn");
+    const muteBtn = document.getElementById("muteBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let W = 0, H = 0, dpr = 1;
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Procedural Web Audio API sound engine
+    let audioCtx = null;
+    let muted = false;
+    let lastBeep = 0;
+    let lastSizzle = 0;
+
+    function ensureAudio() {
+      if (muted) return null;
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playBeep(freq = 1200, dur = 0.08, vol = 0.08) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain).connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    function playSizzle(intensity = 0.5) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const len = Math.floor(ac.sampleRate * 0.07);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * intensity;
+      const src = ac.createBufferSource();
+      src.buffer = buf;
+      const filter = ac.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = 2400;
+      const gain = ac.createGain();
+      gain.gain.value = 0.07 * intensity;
+      src.connect(filter).connect(gain).connect(ac.destination);
+      src.start();
+    }
+
+    function playExplosion() {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      // Low boom
+      const len = ac.sampleRate * 0.9;
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ac.sampleRate * 0.28));
+      }
+      const noise = ac.createBufferSource();
+      noise.buffer = buf;
+      const lp = ac.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(650, now);
+      lp.frequency.exponentialRampToValueAtTime(65, now + 0.85);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.45, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      noise.connect(lp).connect(g).connect(ac.destination);
+      noise.start(now);
+
+      // Cartoon pop
+      const osc = ac.createOscillator();
+      const og = ac.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+      og.gain.setValueAtTime(0.25, now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.connect(og).connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.35);
+    }
+
+    function playBounce(speed) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const now = ac.currentTime;
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      const norm = Math.min(1, speed / 900);
+      osc.type = Math.random() > 0.5 ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(160 + Math.random() * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+      gain.gain.setValueAtTime(0.03 + norm * 0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      osc.connect(gain).connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    // State
+    let temp = 20;
+    let exploded = false;
+    let timerRunning = false;
+    let timerRemaining = 0;
+    let timerTotal = 10;
+    let shockwave = 0;
+    let flashAlpha = 0;
+    let parts = [];
+    let sparks = [];
+
+    function phoneRect() {
+      const pw = Math.min(250, W * 0.62);
+      const ph = pw * 2.12;
+      const px = (W - pw) / 2;
+      const py = Math.max(26, (H - 125 - ph) / 2);
+      return { px, py, pw, ph };
+    }
+
+    function createParts() {
+      const { px, py, pw, ph } = phoneRect();
+      const cx = px + pw / 2;
+      const cy = py + ph / 2;
+      const defs = [
+        { type: "lid", w: pw, h: ph, color: "#151820", x: cx, y: cy, r: 0.45 },
+        { type: "battery", w: pw * 0.68, h: ph * 0.42, color: "#2b3242", x: cx, y: cy + 30, r: 0.35 },
+        { type: "camera", w: pw * 0.58, h: 66, color: "#0d0f14", x: cx, y: py + 65, r: 0.25 },
+        { type: "chip", w: 
